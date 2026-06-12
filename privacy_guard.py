@@ -423,6 +423,11 @@ def main():
             safe_print(f"Error: {result['error']}")
             sys.exit(1)
         safe_print(f"Loaded {result['total_added']} rules from {config_file}")
+
+    if "--mcp" in clean_args:
+        import asyncio
+        asyncio.run(run_mcp_server())
+        return
     
     if not clean_args:
         print(__doc__)
@@ -458,9 +463,11 @@ def main():
     elif cmd == "export-config":
         safe_print(guard.export_config_example())
     elif cmd == "batch-detect":
-        safe_print(json.dumps(guard.batch_detect(["test1", "test2"]), ensure_ascii=False, indent=2))
+        texts = clean_args[1:] or [line.rstrip("\n") for line in sys.stdin if line.strip()]
+        safe_print(json.dumps(guard.batch_detect(texts), ensure_ascii=False, indent=2))
     elif cmd == "batch-redact":
-        safe_print(json.dumps(guard.batch_redact(["test1", "test2"]), ensure_ascii=False, indent=2))
+        texts = clean_args[1:] or [line.rstrip("\n") for line in sys.stdin if line.strip()]
+        safe_print(json.dumps(guard.batch_redact(texts), ensure_ascii=False, indent=2))
     elif cmd == "scan-dir":
         directory = clean_args[1] if len(clean_args) > 1 else input("Directory: ")
         result = guard.scan_directory(directory)
@@ -482,9 +489,6 @@ def main():
             safe_print("\n".join(lines))
         else:
             safe_print(json.dumps(result, ensure_ascii=False, indent=2))
-    elif cmd == "--mcp":
-        import asyncio
-        asyncio.run(run_mcp_server())
     else:
         safe_print(f"Unknown command: {cmd}")
         sys.exit(1)
