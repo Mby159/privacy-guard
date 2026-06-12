@@ -105,6 +105,30 @@ class PrivacyGuard:
             checksum += d
         return checksum % 10 == 0
 
+    def _validate_id_card_cn(self, value: str) -> bool:
+        """Validate a Chinese national ID card number using its checksum.
+
+        Returns False if the value is not 18 chars, the birth-date portion is
+        not a real date, or the mod-11 check digit does not match.
+        """
+        if len(value) != 18:
+            return False
+        try:
+            year = int(value[6:10])
+            month = int(value[10:12])
+            day = int(value[12:14])
+            if not (1900 <= year <= 2099 and 1 <= month <= 12 and 1 <= day <= 31):
+                return False
+        except ValueError:
+            return False
+        weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
+        check_codes = "10X98765432"
+        try:
+            total = sum(int(value[i]) * weights[i] for i in range(17))
+            return value[17].upper() == check_codes[total % 11]
+        except (ValueError, IndexError):
+            return False
+
     def _validate_credit_code(self, code: str) -> bool:
         if len(code) != 18:
             return False
@@ -191,6 +215,9 @@ class PrivacyGuard:
                 if info_type == "bank_card" and not skip_validation:
                     if not self._luhn_check(value.replace("-", "").replace(" ", "")):
                         continue
+                elif info_type == "id_card_cn" and not skip_validation:
+                    if not self._validate_id_card_cn(value):
+                        continue
                 elif info_type == "china_credit_code" and not skip_validation:
                     if not self._validate_credit_code(value.replace("-", "").replace(" ", "")):
                         continue
@@ -275,18 +302,39 @@ class PrivacyGuard:
         detected = self.detect(text)
         if not detected:
             return {"text": text, "mapping": {}, "detected_count": 0}
+
+        # `detect` can return multiple items for the same original value
+        # (one per regex match). Reuse the first placeholder for every
+        # occurrence of that value so repeated values are stable and the
+        # mapping does not contain duplicate placeholders pointing at the
+        # same original.
+        first_placeholder_by_value: Dict[str, str] = {}
+        for item in detected:
+            first_placeholder_by_value.setdefault(
+                item["original_value"], item["placeholder"]
+            )
+
         redacted_text = text
-        positions = [(text.find(i["original_value"]), len(i["original_value"]), i) for i in detected if text.find(i["original_value"]) >= 0]
-        positions.sort(key=lambda x: x[0], reverse=True)
-        for pos, length, item in positions:
-            placeholder = item["placeholder"]
-            original = item["original_value"]
+        # Find every occurrence of each unique sensitive value.
+        replacements: List[tuple] = []  # (start, end, placeholder, original)
+        for original, placeholder in first_placeholder_by_value.items():
+            start = 0
+            while True:
+                pos = redacted_text.find(original, start)
+                if pos < 0:
+                    break
+                replacements.append((pos, pos + len(original), placeholder, original))
+                start = pos + len(original)
+        # Apply right-to-left so earlier indices stay valid.
+        replacements.sort(key=lambda x: x[0], reverse=True)
+        for start, end, placeholder, original in replacements:
+            replacement_text = placeholder
             if strategy == "mask":
-                placeholder = self._mask_value(original)
+                replacement_text = self._mask_value(original)
             elif strategy == "remove":
-                placeholder = "[REDACTED]"
-            redacted_text = redacted_text[:pos] + placeholder + redacted_text[pos + length:]
-            self._last_mapping[placeholder] = original
+                replacement_text = "[REDACTED]"
+            redacted_text = redacted_text[:start] + replacement_text + redacted_text[end:]
+            self._last_mapping[replacement_text] = original
         return {"text": redacted_text, "mapping": self._last_mapping, "detected_count": len(detected)}
 
     def _mask_value(self, value: str) -> str:
