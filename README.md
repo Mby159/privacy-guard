@@ -43,7 +43,15 @@ python privacy_guard.py scan-dir ./ --format table
 
 # MCP server
 python privacy_guard.py --mcp
-''
+```
+
+After installation, the console command is also available:
+
+```bash
+privacy-guard detect "手机号是13812345678"
+privacy-guard redact "text with sensitive data"
+privacy-guard scan-dir ./ --format table
+```
 
 ## Options
 - `--format json|table` - Output format (default: json)
@@ -56,7 +64,7 @@ Create `.privacy-guard-ignore` in your project directory:
 *.pyc
 __pycache__
 node_modules/
-''
+```
 
 ## License
 MIT

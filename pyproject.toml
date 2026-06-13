@@ -39,7 +39,7 @@ Repository = "https://github.com/Mby159/privacy-guard"
 Issues = "https://github.com/Mby159/privacy-guard/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["privacy_guard"]
+only-include = ["privacy_guard.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
