@@ -231,6 +231,9 @@ class PrivacyGuard:
         return [self.redact(t, strategy) for t in texts]
 
     def redact_file(self, file_path: str, output_path: Optional[str] = None, strategy: str = "placeholder") -> Dict[str, Any]:
+        # P0 fix: path traversal protection
+        if ".." in file_path:
+            return {"error": "Path traversal not allowed"}
         if not os.path.exists(file_path):
             return {"error": f"File not found: {file_path}"}
         try:
@@ -240,6 +243,8 @@ class PrivacyGuard:
             return {"error": f"Failed to read file: {str(e)}"}
         result = self.redact(content, strategy)
         if output_path:
+            if ".." in output_path:
+                return {"error": "Path traversal not allowed in output"}
             try:
                 with open(output_path, "w", encoding="utf-8") as f:
                     f.write(result["text"])
@@ -334,7 +339,7 @@ class PrivacyGuard:
             elif strategy == "remove":
                 replacement_text = "[REDACTED]"
             redacted_text = redacted_text[:start] + replacement_text + redacted_text[end:]
-            self._last_mapping[replacement_text] = original
+            self._last_mapping[placeholder] = original  # P0 fix: use unique placeholder key
         return {"text": redacted_text, "mapping": self._last_mapping, "detected_count": len(detected)}
 
     def _mask_value(self, value: str) -> str:
