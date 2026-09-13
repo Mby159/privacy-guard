@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 Privacy Guard - MCP Server & CLI Tool for Sensitive Information Handling
 
@@ -403,6 +403,16 @@ async def run_mcp_server():
         await server.run(read_stream, write_stream, server.create_initialization_options())
 
 
+def _print_help() -> None:
+    """Print the usage text and the command list."""
+    print(__doc__)
+    print("\nAvailable commands: detect, redact, redact-file, restore, add-rule, list-rules, export-config, batch-detect, batch-redact, scan-dir")
+    print("\nOptions:")
+    print("  --format json|table   Output format (default: json)")
+    print("  --config <file>       Load rules from JSON config file")
+    print("  -h, --help            Show this help and exit")
+
+
 def main():
     guard = PrivacyGuard()
     args = sys.argv[1:]
@@ -435,14 +445,15 @@ def main():
         return
     
     if not clean_args:
-        print(__doc__)
-        print("\nAvailable commands: detect, redact, redact-file, restore, add-rule, list-rules, export-config, batch-detect, batch-redact, scan-dir")
-        print("\nOptions:")
-        print("  --format json|table   Output format (default: json)")
-        print("  --config <file>       Load rules from JSON config file")
+        _print_help()
         sys.exit(1)
-    
+
     cmd = clean_args[0]
+
+    # 之前 `--help` 会掉进 "Unknown command" 并退出 1
+    if cmd in ("-h", "--help", "help"):
+        _print_help()
+        sys.exit(0)
     
     if cmd == "detect":
         text = " ".join(clean_args[1:]) if len(clean_args) > 1 else input("Text: ")

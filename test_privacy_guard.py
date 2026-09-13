@@ -221,5 +221,41 @@ class TestValidation:
         assert guard._validate_credit_code("91") is False
 
 
+class TestCliHelp:
+    """`--help` used to fall through to "Unknown command" and exit 1."""
+
+    @staticmethod
+    def _run(*args):
+        import subprocess
+        import sys
+
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "privacy_guard.py")
+        return subprocess.run(
+            [sys.executable, script, *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+    @pytest.mark.parametrize("flag", ["--help", "-h", "help"])
+    def test_help_flag_prints_usage_and_exits_zero(self, flag):
+        result = self._run(flag)
+
+        assert result.returncode == 0
+        assert "Available commands" in result.stdout
+        assert "Unknown command" not in result.stdout
+
+    def test_no_arguments_prints_usage(self):
+        result = self._run()
+
+        assert "Available commands" in result.stdout
+
+    def test_unknown_command_still_fails(self):
+        result = self._run("definitely-not-a-command")
+
+        assert result.returncode == 1
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
