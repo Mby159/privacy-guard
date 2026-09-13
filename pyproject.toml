@@ -42,5 +42,7 @@ Issues = "https://github.com/Mby159/privacy-guard/issues"
 only-include = ["privacy_guard.py"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# 测试文件在仓库根目录（test_privacy_guard.py），原来写的 "tests" 目录并不存在，
+# pytest 每次都会警告并回退到 rootdir 收集。
+testpaths = ["."]
 asyncio_mode = "auto"
